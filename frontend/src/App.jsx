@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {LayoutDashboard, Package, Truck, ArrowDownToLine, ArrowUpFromLine, History, LogOut, Search, Plus, AlertTriangle, Boxes, DollarSign, Menu, X} from 'lucide-react';
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:8000' : '');
 async function request(path, token, options={}) {
   const res = await fetch(API+path, {...options, headers:{'Content-Type':'application/json', ...(token?{Authorization:`Bearer ${token}`} : {}), ...(options.headers||{})}});
   const data = await res.json().catch(()=>({detail:'Unexpected server response'}));
