@@ -1,6 +1,6 @@
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, EmailStr
-from typing import Optional
+from typing import Literal, Optional
 from .config import settings
 
 class LoginIn(BaseModel):
@@ -10,6 +10,17 @@ class LoginIn(BaseModel):
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+class UserCreate(BaseModel):
+    username: str = Field(min_length=1, max_length=80)
+    password: str = Field(min_length=12)
+    role: Literal["admin", "user"] = "user"
+
+class UserOut(BaseModel):
+    id: int
+    username: str
+    role: Literal["admin", "user"]
+    model_config = ConfigDict(from_attributes=True)
 
 class SupplierIn(BaseModel):
     name: str = Field(min_length=1, max_length=160)

@@ -6,7 +6,7 @@ from sqlalchemy import or_, update, desc
 from .database import Base, engine, get_db, SessionLocal
 from . import models, schemas
 from .config import settings
-from .security import hash_password, verify_password, create_access_token, get_current_user
+from .security import hash_password, verify_password, create_access_token, get_current_user, require_admin
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -14,7 +14,7 @@ async def lifespan(app: FastAPI):
     db = SessionLocal()
     try:
         if not db.query(models.User).filter_by(username=settings.admin_username).first():
-            db.add(models.User(username=settings.admin_username, password_hash=hash_password(settings.admin_password), role=settings.admin_role))
+            db.add(models.User(username=settings.admin_username, password_hash=hash_password(settings.admin_password), role="admin"))
             db.commit()
     finally:
         db.close()
@@ -37,6 +37,20 @@ def login(data: schemas.LoginIn, db: Session = Depends(get_db)):
 @app.get("/api/auth/me")
 def me(user=Depends(get_current_user)):
     return {"id": user.id, "username": user.username, "role": user.role}
+
+@app.get("/api/users", response_model=list[schemas.UserOut])
+def list_users(db: Session = Depends(get_db), admin=Depends(require_admin)):
+    return db.query(models.User).order_by(models.User.username).all()
+
+@app.post("/api/users", response_model=schemas.UserOut, status_code=201)
+def create_user(data: schemas.UserCreate, db: Session = Depends(get_db), admin=Depends(require_admin)):
+    if db.query(models.User).filter_by(username=data.username).first():
+        raise HTTPException(status_code=409, detail="Username already exists")
+    user = models.User(username=data.username, password_hash=hash_password(data.password), role=data.role)
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
 
 @app.get("/api/dashboard")
 def dashboard(db: Session = Depends(get_db), user=Depends(get_current_user)):
@@ -76,7 +90,7 @@ def create_product(data: schemas.ProductIn, db: Session = Depends(get_db), user=
     return p
 
 @app.patch("/api/products/{product_id}", response_model=schemas.ProductOut)
-def update_product(product_id: int, data: schemas.ProductUpdate, db: Session = Depends(get_db), user=Depends(get_current_user)):
+def update_product(product_id: int, data: schemas.ProductUpdate, db: Session = Depends(get_db), admin=Depends(require_admin)):
     p = db.get(models.Product, product_id)
     if not p: raise HTTPException(404, "Product not found")
     changes = data.model_dump(exclude_unset=True)
@@ -89,7 +103,7 @@ def update_product(product_id: int, data: schemas.ProductUpdate, db: Session = D
     return p
 
 @app.delete("/api/products/{product_id}")
-def delete_product(product_id: int, db: Session = Depends(get_db), user=Depends(get_current_user)):
+def delete_product(product_id: int, db: Session = Depends(get_db), admin=Depends(require_admin)):
     p = db.get(models.Product, product_id)
     if not p: raise HTTPException(404, "Product not found")
     p.is_active = False
@@ -103,18 +117,18 @@ def list_suppliers(search: str = "", db: Session = Depends(get_db), user=Depends
     return q.order_by(models.Supplier.name).all()
 
 @app.post("/api/suppliers", response_model=schemas.SupplierOut, status_code=201)
-def create_supplier(data: schemas.SupplierIn, db: Session = Depends(get_db), user=Depends(get_current_user)):
+def create_supplier(data: schemas.SupplierIn, db: Session = Depends(get_db), admin=Depends(require_admin)):
     s = models.Supplier(**data.model_dump()); db.add(s); db.commit(); db.refresh(s); return s
 
 @app.patch("/api/suppliers/{supplier_id}", response_model=schemas.SupplierOut)
-def update_supplier(supplier_id: int, data: schemas.SupplierIn, db: Session = Depends(get_db), user=Depends(get_current_user)):
+def update_supplier(supplier_id: int, data: schemas.SupplierIn, db: Session = Depends(get_db), admin=Depends(require_admin)):
     s = db.get(models.Supplier, supplier_id)
     if not s: raise HTTPException(404, "Supplier not found")
     for k,v in data.model_dump().items(): setattr(s,k,v)
     db.commit(); db.refresh(s); return s
 
 @app.delete("/api/suppliers/{supplier_id}")
-def delete_supplier(supplier_id: int, db: Session = Depends(get_db), user=Depends(get_current_user)):
+def delete_supplier(supplier_id: int, db: Session = Depends(get_db), admin=Depends(require_admin)):
     s = db.get(models.Supplier, supplier_id)
     if not s: raise HTTPException(404, "Supplier not found")
     if db.query(models.Product).filter_by(supplier_id=supplier_id, is_active=True).first():

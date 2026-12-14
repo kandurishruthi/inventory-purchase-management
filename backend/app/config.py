@@ -8,7 +8,6 @@ class Settings(BaseSettings):
     access_token_minutes: int
     admin_username: str
     admin_password: str
-    admin_role: str
     cors_origins: str
     default_product_category: str
     default_product_unit_price: float

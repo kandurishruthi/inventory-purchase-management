@@ -2,6 +2,8 @@
 
 React frontend and FastAPI backend using PostgreSQL. Application credentials and runtime settings are read from ignored `.env` files. Startup creates the database schema and a first admin account from backend environment settings; it does not add sample products or suppliers.
 
+The application has two roles. Admins and users can add products, view inventory, and record stock receipts or issues. Admins can also edit or archive products, manage suppliers, and create accounts from the **Users** page with either role. Both roles can view dashboard data and transaction history.
+
 ## Local setup (Windows PowerShell)
 
 ### 1. Configure PostgreSQL
