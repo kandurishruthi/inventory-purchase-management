@@ -1,8 +1,8 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Depends, HTTPException, Query
+from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, func, update, desc
+from sqlalchemy import or_, update, desc
 from .database import Base, engine, get_db, SessionLocal
 from . import models, schemas
 from .config import settings
@@ -14,23 +14,13 @@ async def lifespan(app: FastAPI):
     db = SessionLocal()
     try:
         if not db.query(models.User).filter_by(username=settings.admin_username).first():
-            db.add(models.User(username=settings.admin_username, password_hash=hash_password(settings.admin_password), role="admin"))
-            db.commit()
-        if db.query(models.Product).count() == 0:
-            supplier = models.Supplier(name="Apex Wholesale", contact_person="Demo Supplier", email="supplier@example.com", phone="9876543210")
-            db.add(supplier); db.flush()
-            db.add_all([
-                models.Product(sku="SKU-1001", name="Wireless Mouse", category="Electronics", unit_price=599, quantity=24, reorder_level=8, supplier_id=supplier.id),
-                models.Product(sku="SKU-1002", name="Keyboard", category="Electronics", unit_price=999, quantity=6, reorder_level=10, supplier_id=supplier.id),
-                models.Product(sku="SKU-1003", name="A4 Paper Pack", category="Stationery", unit_price=250, quantity=42, reorder_level=12, supplier_id=supplier.id),
-                models.Product(sku="SKU-1004", name="USB-C Cable", category="Accessories", unit_price=299, quantity=4, reorder_level=10, supplier_id=supplier.id),
-            ])
+            db.add(models.User(username=settings.admin_username, password_hash=hash_password(settings.admin_password), role=settings.admin_role))
             db.commit()
     finally:
         db.close()
     yield
 
-app = FastAPI(title=settings.app_name, version="1.0.0", lifespan=lifespan)
+app = FastAPI(title=settings.app_name, version=settings.app_version, lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=[x.strip() for x in settings.cors_origins.split(",")], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 @app.get("/api/health")
@@ -57,7 +47,7 @@ def dashboard(db: Session = Depends(get_db), user=Depends(get_current_user)):
         "inventory_value": round(sum(p.quantity * p.unit_price for p in products), 2),
         "low_stock_count": sum(1 for p in products if p.quantity <= p.reorder_level),
         "low_stock_products": [{"id": p.id, "sku": p.sku, "name": p.name, "quantity": p.quantity, "reorder_level": p.reorder_level} for p in products if p.quantity <= p.reorder_level],
-        "recent_transactions": [transaction_dict(t, db) for t in db.query(models.StockTransaction).order_by(desc(models.StockTransaction.created_at)).limit(8).all()]
+        "recent_transactions": [transaction_dict(t, db) for t in db.query(models.StockTransaction).order_by(desc(models.StockTransaction.created_at)).limit(settings.dashboard_recent_transactions_limit).all()]
     }
 
 def transaction_dict(t, db):
@@ -166,7 +156,7 @@ def stock_issue(data: schemas.StockMovementIn, db: Session = Depends(get_db), us
 def transactions(search: str = "", transaction_type: str = "", db: Session = Depends(get_db), user=Depends(get_current_user)):
     q = db.query(models.StockTransaction).order_by(desc(models.StockTransaction.created_at))
     if transaction_type in ("IN", "OUT"): q = q.filter_by(transaction_type=transaction_type)
-    rows = q.limit(500).all()
+    rows = q.limit(settings.transaction_history_limit).all()
     result = [transaction_dict(t, db) for t in rows]
     if search: result = [r for r in result if search.lower() in r["product_name"].lower() or search.lower() in (r["reference"] or "").lower()]
     return result

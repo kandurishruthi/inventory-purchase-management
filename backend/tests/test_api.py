@@ -1,7 +1,19 @@
 import os
-os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://inventory_user:inventory_password@localhost:5433/inventory_test")
-os.environ["SECRET_KEY"] = "test-secret-key"
-os.environ["ADMIN_PASSWORD"] = "TestAdmin@123"
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+class TestSettings(BaseSettings):
+    database_url: str
+    secret_key: str
+    admin_username: str
+    admin_password: str
+
+    model_config = SettingsConfigDict(env_file=".env.test", env_prefix="TEST_", extra="ignore")
+
+test_settings = TestSettings()
+os.environ["DATABASE_URL"] = test_settings.database_url
+os.environ["SECRET_KEY"] = test_settings.secret_key
+os.environ["ADMIN_USERNAME"] = test_settings.admin_username
+os.environ["ADMIN_PASSWORD"] = test_settings.admin_password
 
 from fastapi.testclient import TestClient
 from app.main import app
@@ -14,13 +26,13 @@ client = TestClient(app)
 def token():
     # lifespan seeds admin when the test client context is entered
     with TestClient(app) as c:
-        r = c.post("/api/auth/login", json={"username":"admin","password":"TestAdmin@123"})
+        r = c.post("/api/auth/login", json={"username":test_settings.admin_username,"password":test_settings.admin_password})
         assert r.status_code == 200
         return r.json()["access_token"]
 
 def test_login_and_stock_flow():
     with TestClient(app) as c:
-        login = c.post("/api/auth/login", json={"username":"admin","password":"TestAdmin@123"})
+        login = c.post("/api/auth/login", json={"username":test_settings.admin_username,"password":test_settings.admin_password})
         assert login.status_code == 200
         headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
         supplier = c.post("/api/suppliers", json={"name":"Test Supplier"}, headers=headers)

@@ -1,89 +1,76 @@
-# StockPilot — Inventory & Purchase Management System
+# Inventory & Purchase Management
 
-A complete local-first inventory application built with React, FastAPI and SQLAlchemy. It includes admin authentication, product and supplier CRUD, stock receipts/issues, transactional stock updates, history, dashboard KPIs and low-stock alerts.
+React frontend and FastAPI backend using PostgreSQL. Application credentials and runtime settings are read from ignored `.env` files. Startup creates the database schema and a first admin account from backend environment settings; it does not add sample products or suppliers.
 
-## Quick start (Windows PowerShell)
+## Local setup (Windows PowerShell)
 
-### 1. Backend
-Open PowerShell in the project root:
+### 1. Configure PostgreSQL
+
+From the repository root, create the local Compose settings file:
 
 ```powershell
-cd backend
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
 Copy-Item .env.example .env
-uvicorn app.main:app --reload
 ```
 
-Start PostgreSQL first with Docker Compose (see below). The API creates its tables and seeds the admin account and demo inventory automatically. Keep this terminal running.
-
-### 2. Frontend
-Open a second PowerShell terminal in the project root:
-
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-Open http://localhost:5173
-
-### Demo admin login
-- Username: `admin`
-- Password: `Admin@123`
-
-Change the password/secret in `backend/.env` before using this outside a local demo. The `.env` file is ignored by Git.
-
-## API documentation
-With the backend running, open http://localhost:8000/docs
-
-## Tests
-From the `backend` folder with the virtual environment activated:
-
-```powershell
-$env:DATABASE_URL = "postgresql+psycopg://inventory_user:inventory_password@localhost:5433/inventory_test"
-# Create inventory_test in PostgreSQL before running the test suite.
-$env:SECRET_KEY = "test-secret"
-$env:ADMIN_PASSWORD = "TestAdmin@123"
-pytest -q
-```
-
-## PostgreSQL locally
-Docker Desktop must be running. From the project root:
+Change `POSTGRES_PASSWORD` in `.env` to a unique value, then start PostgreSQL:
 
 ```powershell
 docker compose up -d db
 ```
 
-Set `DATABASE_URL` in `backend/.env` to:
+### 2. Configure and start the backend
 
-```env
-DATABASE_URL=postgresql+psycopg://inventory_user:inventory_password@localhost:5433/inventory_db
+```powershell
+cd backend
+Copy-Item .env.example .env
 ```
 
-The PostgreSQL driver is installed with `pip install -r requirements.txt`.
+Set `DATABASE_URL` in `backend/.env` to your PostgreSQL connection string. For the local Compose database, use the username, password, and port from the root `.env`. Set a strong `SECRET_KEY`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD` before starting the API.
 
-The application and test suite use PostgreSQL.
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
 
-## Features
-- Admin login with JWT bearer tokens and hashed passwords
-- Product CRUD, SKU uniqueness, product search and low-stock filtering
-- Supplier CRUD and supplier/product associations
-- Stock receipt and issue with positive quantity validation
-- Conditional stock update to block concurrent negative-stock issues
-- Stock movement and transaction history with before/after quantities
-- Dashboard: product count, total units, inventory value and low-stock alerts
-- Responsive React dashboard and forms
-- FastAPI Swagger documentation and API integration test
+If the users table is empty, startup creates the configured admin account. Changing `ADMIN_PASSWORD` later does not reset an existing account's password.
 
-## Deployment preparation
-This project is configured for local-first use. Before public deployment:
-1. Use managed PostgreSQL and set `DATABASE_URL`.
-2. Set a long random `SECRET_KEY` and a strong `ADMIN_PASSWORD`.
-3. Set `CORS_ORIGINS` to the deployed frontend origin.
-4. Build the frontend with `npm run build` and deploy `frontend/dist` to a static host.
-5. Deploy the backend as an ASGI service with start command `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+### 3. Configure and start the frontend
 
-The API seeds the configured admin user at startup if it does not exist. It does not reset an existing admin password.
+Open a second PowerShell window:
+
+```powershell
+cd frontend
+Copy-Item .env.example .env
+npm install
+npm run dev
+```
+
+The frontend proxies `/api` requests to `API_PROXY_TARGET` in `frontend/.env`. Open the local Vite URL shown in the terminal. API documentation is available at `http://localhost:8000/docs`.
+
+## Environment settings
+
+- Root `.env`: local PostgreSQL container settings.
+- `backend/.env`: database URL, secrets, auth settings, CORS origins, product defaults, and API limits.
+- `frontend/.env`: app name, locale, currency display, and local backend proxy target.
+- Vercel deployments: configure the backend variables in the backend service and `VITE_*` variables in the frontend service; local `.env` files are ignored and are not uploaded.
+
+Use the matching `.env.example` files as templates. Never commit `.env` files or put backend secrets in `frontend/.env`.
+
+## Tests
+
+Tests require a dedicated, empty PostgreSQL database because the API test setup drops and recreates tables. Create it first, then from `backend`:
+
+```powershell
+cd backend
+Copy-Item .env.test.example .env.test
+# Set TEST_DATABASE_URL, TEST_SECRET_KEY, TEST_ADMIN_USERNAME, and TEST_ADMIN_PASSWORD in .env.test.
+pytest -q
+```
+
+Do not point `TEST_DATABASE_URL` at a database with data you need: the test setup drops its tables.
+
+## Deployment
+
+The repository includes a root `vercel.json` for the Vercel frontend and FastAPI services. Set the project's framework to **Services**, then add the variables listed in the backend and frontend `.env.example` files to the corresponding Vercel services. Use a managed PostgreSQL URL and strong production secrets. The frontend and `/api` backend share the Vercel domain.

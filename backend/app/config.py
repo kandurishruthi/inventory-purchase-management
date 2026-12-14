@@ -1,14 +1,22 @@
-import os
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
-    app_name: str = "Inventory & Purchase Management API"
-    database_url: str = "postgresql+psycopg://inventory_user:inventory_password@localhost:5433/inventory_db"
-    secret_key: str = "CHANGE_THIS_SECRET_KEY_BEFORE_DEPLOYMENT"
-    access_token_minutes: int = 480
-    admin_username: str = "admin"
-    admin_password: str = "Admin@123"
-    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    app_name: str
+    app_version: str
+    database_url: str
+    secret_key: str
+    access_token_minutes: int
+    admin_username: str
+    admin_password: str
+    admin_role: str
+    cors_origins: str
+    default_product_category: str
+    default_product_unit_price: float
+    default_product_quantity: int
+    default_product_reorder_level: int
+    default_product_is_active: bool
+    dashboard_recent_transactions_limit: int
+    transaction_history_limit: int
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

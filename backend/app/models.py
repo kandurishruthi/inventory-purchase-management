@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from sqlalchemy import String, Integer, Float, Boolean, DateTime, ForeignKey, Text, CheckConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .database import Base
+from .config import settings
 
 def utcnow():
     return datetime.now(timezone.utc)
@@ -11,7 +12,7 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(80), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
-    role: Mapped[str] = mapped_column(String(20), default="admin")
+    role: Mapped[str] = mapped_column(String(20), default=settings.admin_role)
 
 class Supplier(Base):
     __tablename__ = "suppliers"
@@ -29,13 +30,13 @@ class Product(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     sku: Mapped[str] = mapped_column(String(60), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(180), index=True)
-    category: Mapped[str] = mapped_column(String(100), default="General")
+    category: Mapped[str] = mapped_column(String(100), default=settings.default_product_category)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    unit_price: Mapped[float] = mapped_column(Float, default=0)
-    quantity: Mapped[int] = mapped_column(Integer, default=0)
-    reorder_level: Mapped[int] = mapped_column(Integer, default=5)
+    unit_price: Mapped[float] = mapped_column(Float, default=settings.default_product_unit_price)
+    quantity: Mapped[int] = mapped_column(Integer, default=settings.default_product_quantity)
+    reorder_level: Mapped[int] = mapped_column(Integer, default=settings.default_product_reorder_level)
     supplier_id: Mapped[int | None] = mapped_column(ForeignKey("suppliers.id"), nullable=True)
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=settings.default_product_is_active)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     supplier: Mapped[Supplier | None] = relationship(back_populates="products")
 
